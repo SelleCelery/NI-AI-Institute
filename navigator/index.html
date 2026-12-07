@@ -77,16 +77,30 @@
 </section>
 <section id="view-notebook" class="view hidden">
  <div class="section-head"><div><span class="eyebrow">My field notes</span><h1>自分の知恵帳</h1><p>読んだ本数ではなく、持ち帰った視点と使い方を記録します。</p></div></div>
+ <div class="panel" aria-labelledby="reader-storage-title">
+  <h2 id="reader-storage-title">知恵帳の保存とバックアップ</h2>
+  <p>記録は、このサイトを開いているブラウザの保存領域に保持されます。クラウド同期やアカウントへの保存はありません。ブラウザデータの削除、端末・ブラウザの変更などで記録を失うことがあります。</p>
+  <p class="quiet">大切な記録はJSONファイルとして手元に保存してください。復元は「編集・設定」から行えます。</p>
+  <div class="action-row"><button class="secondary" id="exportState">バックアップを保存（JSON）</button><button class="subtle" data-view="settings">保存・復元の設定</button></div>
+ </div>
  <div class="panel gauge-panel"><div id="gauges"></div><p class="quiet">各ゲージは選択問題で確認した種の件数（各軸・各種につき1件）。読者の知性全体や能力の格付けではありません。βはαからの展開、γは別のα′との接続。メモは採点外です。外部AI用の質問文はコピーできますが、自由記述のAI評価は行いません。</p></div>
  <div class="section-head"><h2>小さな発見から</h2><span id="seedCount" class="quiet"></span></div><div id="seedCards" class="card-grid"></div>
  <div class="section-head"><h2>使える機能</h2><label class="check"><input type="checkbox" id="tryAll"> 解放条件なしで試す</label></div><div id="unlocks" class="quick-grid"></div><div id="workspace" class="panel hidden"></div>
- <div class="section-head"><h2>保存した記録</h2><button class="subtle" id="exportState">記録を保存（JSON）</button></div><div id="savedList" class="panel"></div>
+ <div class="section-head"><h2>保存した記録</h2></div><div id="savedList" class="panel"></div>
 </section>
 <section id="view-settings" class="view hidden">
  <div class="section-head"><div><span class="eyebrow">Editorial desk</span><h1>編集・設定</h1><p>収蔵資料の編集状況と、ご自身の記録を確認する画面です。</p></div></div>
+ <div class="panel" aria-labelledby="storage-settings-title">
+  <h2 id="storage-settings-title">記録の保存範囲とバックアップ</h2>
+  <p><strong>保存されるもの：</strong>知恵カードの確認済み回答、保存したメモ・着想、展示室の読了記録、編集メモ、選んだ気分の色。</p>
+  <p>記録は同じブラウザ・プロファイル・サイトの保存領域（localStorage）に保持されます。この機能からの外部への自動送信やクラウド同期はありません。端末やブラウザを変えた場合、ブラウザのサイトデータを削除した場合、プライベートブラウズを終了した場合などには、記録を引き継げないことがあります。</p>
+  <p><strong>バックアップ：</strong>「記録を出力（JSON）」で現在の保存済み記録をファイルにし、大切に保管してください。別の環境に移る前や、サイトデータを消す前にも保存をおすすめします。入力中で未保存のメモや外部AIとの対話は含まれません。</p>
+  <p><strong>復元：</strong>「記録を読み込む」で保存したJSONを選びます。読み込みは現在の記録への追加ではなく置き換えです。先に現在の記録も出力してください。読み込めるのは対応する形式の2,000,000バイト以下のファイルで、現在の収蔵資料・カードに対応する記録が復元されます。</p>
+  <div class="action-row"><button id="exportAll" class="secondary">記録を出力（JSON）</button><label class="file-label">記録を読み込む<input type="file" id="importState" accept=".json,application/json"></label><button class="danger" id="resetState">記録を初期化</button></div><p id="stateMsg" role="status"></p>
+  <p class="quiet">JSONには自分のメモなどが含まれます。第三者へ渡す場合は内容を確認してください。</p>
+ </div>
  <div class="panel" id="diagnostics"></div>
  <div class="panel"><h2>編集への物言い</h2><p class="quiet">記事の「詳細」から違和感を記録できます。ここでは記録を確認・出力できます。原資料・正本には書き込みません。</p><div id="feedbackList"></div><button class="secondary" id="exportFeedback">編集メモを出力（JSON）</button></div>
- <div class="panel"><h2>この端末の記録</h2><p>知恵帳・回答・読了・編集メモはこのブラウザでのみ保存されます。外部への自動送信はありません。別ファイル・別端末・公開サイトへ移る際はJSONを保存して読み込んでください。ブラウザの記録は消えることがあるため、必要なものは手元にも保存してください。</p><div class="action-row"><button id="exportAll" class="secondary">記録を出力</button><label class="file-label">記録を読み込む<input type="file" id="importState" accept=".json,application/json"></label><button class="danger" id="resetState">記録を初期化</button></div><p id="stateMsg" role="status"></p></div>
  <div class="panel"><h2>研究モード</h2><p>SOは公開ナビへの外部リンクのみ。非公開CTW、研究用原資料、AIのAPIキーは同梱していません。実時間のAI対話・評価は行いません。選択した経路の対話用プロンプトをコピーして、ご自身のAIで利用できます。</p></div>
 </section>
 </main>

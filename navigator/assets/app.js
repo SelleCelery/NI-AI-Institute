@@ -473,4 +473,5 @@ $('importState').onchange=async e=>{const file=e.target.files[0];if(!file)return
 $('resetState').onclick=()=>{if(!confirm('知恵帳・回答・読了・編集メモを初期化しますか？ 必要なら先に出力してください。'))return;state=initial();layer=0;workspaceMode='';$('workspace').classList.add('hidden');$('storyEnable').checked=false;$('spoilers').checked=false;$('tryAll').checked=false;mood=moodData[6];persist();renderPalette();renderRecommendations();updateHeader();renderSettings();$('stateMsg').textContent='初期化しました。'};
 $('soLink').href=learning.so_url;
 populateFilters();renderPalette();renderRecommendations();renderThemes();renderExhibits();updateHeader();show('home',{scroll:false});
+randomArticle();
 })();
