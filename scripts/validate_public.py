@@ -6,12 +6,15 @@ import json
 import re
 import shutil
 import subprocess
+import struct
+from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = (
     "navigator/index.html", "navigator/assets/app.js", "navigator/assets/style.css",
+    "navigator/assets/ogp.png",
     "navigator/data/catalog.js", "navigator/data/editorial.js",
     "navigator/data/learning.js", "navigator/data/manual_catalog.js",
 )
@@ -19,6 +22,9 @@ TRACKED = set(SITE) | {
     ".gitattributes", ".gitignore", "README.md", "scripts/validate_public.py",
     ".github/workflows/pages.yml",
 }
+OGP_PATH = "navigator/assets/ogp.png"
+PAGE_URL = "https://sellecelery.github.io/NI-AI-Institute/navigator/"
+OGP_URL = PAGE_URL + "assets/ogp.png"
 BASE_FIELDS = set("id title url date source theme topics axes series series_status short source_status classification chapter url_check archive_source_status recommendation_hold".split())
 MANUAL_FIELDS = set("id title url date source theme series short".split())
 EDIT_FIELDS = set("importance readability summary form audience moods color claim_status display_candidate reading_state theme topics axes classification content_note craft short science_note related_ids dialogue recommendation_hold series series_status axis_pending".split())
@@ -106,6 +112,56 @@ def science(note, where):
     for t in list_of(note["terms"],where):
         only(t, {"term","use","caution"},where,("term","use","caution"))
 
+
+class ShareMetadata(HTMLParser):
+    """Read metadata that a crawler can obtain without running JavaScript."""
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.in_head = False
+        self.values = {}
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "head":
+            self.in_head = True
+        if not self.in_head:
+            return
+        a = dict(attrs)
+        if tag == "meta":
+            key = a.get("property") or a.get("name")
+            if key and (key.startswith(("og:", "twitter:")) or key == "description"):
+                require(key not in self.values, f"Duplicate metadata: {key}")
+                self.values[key] = a.get("content", "")
+        elif tag == "link" and a.get("rel") == "canonical":
+            require("canonical" not in self.values, "Duplicate canonical URL")
+            self.values["canonical"] = a.get("href", "")
+
+    def handle_endtag(self, tag):
+        if tag == "head":
+            self.in_head = False
+
+
+def validate_share_metadata(html):
+    parser = ShareMetadata()
+    parser.feed(html)
+    v = parser.values
+    expected = {
+        "canonical": PAGE_URL, "og:url": PAGE_URL,
+        "og:type": "website", "og:locale": "ja_JP",
+        "og:image": OGP_URL, "og:image:type": "image/png",
+        "og:image:width": "1200", "og:image:height": "630",
+        "twitter:card": "summary_large_image", "twitter:image": OGP_URL,
+    }
+    for key, value in expected.items():
+        require(v.get(key) == value, f"Share metadata mismatch: {key}")
+    for key in ("description", "og:title", "og:site_name", "og:description",
+                "og:image:alt", "twitter:title", "twitter:description", "twitter:image:alt"):
+        require(bool(v.get(key, "").strip()), f"Missing share metadata: {key}")
+    require(v["description"] == v["og:description"] == v["twitter:description"],
+            "Share descriptions differ")
+    require(v["og:title"] == v["twitter:title"], "Share titles differ")
+    require(v["og:image:alt"] == v["twitter:image:alt"], "Share image descriptions differ")
+
+
 def run():
     # Git paths, not a recursive copy of the working directory.
     paths = subprocess.check_output(["git","ls-files","-z"],cwd=ROOT).decode("utf-8").split("\0")
@@ -116,8 +172,14 @@ def run():
         require(f.is_file() and not f.is_symlink() and f.resolve().is_relative_to(ROOT),
                 f"{path}: missing or unsafe file")
         raw=f.read_bytes()
-        raw.decode("utf-8")
-        require(b"\r" not in raw and b"\0" not in raw, f"{path}: use UTF-8/LF text")
+        if path == OGP_PATH:
+            require(len(raw) >= 33 and raw[:16] == b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR",
+                    f"{path}: invalid PNG header")
+            require(struct.unpack(">II", raw[16:24]) == (1200, 630),
+                    f"{path}: expected 1200 x 630 pixels")
+        else:
+            raw.decode("utf-8")
+            require(b"\r" not in raw and b"\0" not in raw, f"{path}: use UTF-8/LF text")
     for path in SITE:
         if path.endswith(".js"):
             subprocess.run(["node","--check",str(ROOT/path)],check=True)
@@ -193,6 +255,7 @@ def run():
         only(ep,{"id","number","title","branch","concept","before","after","note"},"episode",("id","number"))
         refs([ep["id"]],ids,"episode")
     html=(ROOT/"navigator/index.html").read_text(encoding="utf-8")
+    validate_share_metadata(html)
     expected={"data/catalog.js","data/manual_catalog.js","data/editorial.js","data/learning.js","assets/app.js"}
     require(set(re.findall(r'<script\s+src="([^"]+)"',html))==expected,"Unexpected HTML script reference")
     require('<link rel="stylesheet" href="assets/style.css">' in html,"Stylesheet reference missing")
@@ -213,7 +276,7 @@ def build():
         encoding="utf-8",newline="\n")
     require({str(f.relative_to(dest)).replace("\\","/") for f in dest.rglob("*") if f.is_file()}==set(SITE)|{"index.html"},
             "Unexpected output path")
-    print("Pages artifact created: _build/pages (8 files)")
+    print(f"Pages artifact created: _build/pages ({len(SITE)+1} files)")
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
