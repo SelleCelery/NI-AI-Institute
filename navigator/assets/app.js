@@ -17,7 +17,7 @@ const FEEDBACK_LIMIT=4000, migratedArticleIds=new Set(Object.values(db.id_aliase
 const entries=db.articles.map(a=>({...a,...(edits[a.id]||{}),importance:edits[a.id]?.importance||'U',readability:edits[a.id]?.readability||'U'}));
 const byId=new Map(entries.map(a=>[a.id,a])), seeds=learning.seeds, bySeed=new Map(seeds.map(s=>[s.id,s])), story=learning.story, storyIds=new Set([...story.episodes.map(e=>e.id),story.base_id]);
 const viewNames=['home','catalog','exhibits','story','notebook','settings'];
-const key='ni-ai-navigator-preview-v03-reader';
+const readerStorage=window.NI_READER_STORAGE;
 const el=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e};
 const append=(parent,...children)=>{parent.append(...children);return parent};
 const button=(text,handler,cls='secondary')=>{let b=el('button',cls,text);b.type='button';b.addEventListener('click',handler);return b};
@@ -27,37 +27,19 @@ const clear=e=>{e.replaceChildren();return e};
 const norm=x=>String(x??'').normalize('NFKC').toLowerCase();
 const counts=(arr,field)=>{let m=new Map;for(const a of arr){let v=a[field];if(v)m.set(v,(m.get(v)||0)+1)}return [...m].sort((a,b)=>b[1]-a[1]||String(a[0]).localeCompare(String(b[0]),'ja'))};
 const unique=a=>[...new Set(a)];
-const initial=()=>({schema:'ni-reader-state-0.2',resources:{},read:[],feedback:{},ideas:[],mood:'walk'});
-const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
-function sanitize(raw){
- if(!raw||!['ni-reader-state-0.1','ni-reader-state-0.2'].includes(raw.schema))throw Error('記録の形式が異なります');
- let s=initial();
- for(const seed of seeds){
-  if(!raw.resources||!own(raw.resources,seed.id))continue;
-  const v=raw.resources[seed.id];if(!v||typeof v!=='object')continue;
-  let n={alpha:v.alpha===true,beta:typeof v.beta==='string'?v.beta.slice(0,4000):'',gamma:typeof v.gamma==='string'?v.gamma.slice(0,4000):''};
-   for(const f of ['beta','gamma']){
-    const valid=new Set((seed[f+'_paths']||[]).map(p=>p.id));
-    n[f+'_checks']=raw.schema==='ni-reader-state-0.2'&&Array.isArray(v[f+'_checks'])?unique(v[f+'_checks'].filter(id=>valid.has(id))):[];
-   }
-   if(hasRecord(n))s.resources[seed.id]=n;
- }
- s.read=unique((Array.isArray(raw.read)?raw.read:[]).filter(n=>Number.isInteger(n)&&n>=1&&n<=10)).sort((a,b)=>a-b);
- for(const a of entries)if(raw.feedback&&own(raw.feedback,a.id)&&typeof raw.feedback[a.id]==='string'&&raw.feedback[a.id].trim())s.feedback[a.id]=(migratedArticleIds.has(a.id)?raw.feedback[a.id]:raw.feedback[a.id].slice(0,FEEDBACK_LIMIT));
- // Transfer the draft-ID memo on local load or JSON import. Keep distinct old and new memos.
- for(const [oldId,newId] of Object.entries(db.id_aliases||{})){
-  if(!byId.has(newId)||!raw.feedback||!own(raw.feedback,oldId)||typeof raw.feedback[oldId]!=='string'||!raw.feedback[oldId].trim())continue;
-  const v=raw.feedback[oldId].slice(0,4000), prior=s.feedback[newId];
-  if(!prior)s.feedback[newId]=v;
-  else if(prior!==v&&!prior.includes('\n\n【旧記事IDのメモ】\n'+v))s.feedback[newId]=prior+'\n\n【旧記事IDのメモ】\n'+v;
- }
- s.ideas=(Array.isArray(raw.ideas)?raw.ideas:[]).filter(x=>x&&typeof x.text==='string'&&x.text.trim()&&Array.isArray(x.seeds)&&x.seeds.length===2&&x.seeds.every(k=>bySeed.has(k))&&x.seeds[0]!==x.seeds[1]).slice(0,100).map(x=>({seeds:x.seeds,text:x.text.slice(0,4000)}));
- if(typeof raw.mood==='string')s.mood=raw.mood;
- return s;
+const initial=readerStorage.initial;
+const reader=readerStorage.create(()=>window.localStorage,{
+ seeds:bySeed,articles:new Set(byId.keys()),episodes:new Set(story.episodes.map(e=>e.number)),aliases:db.id_aliases||{}
+});
+let loadedReader=reader.load(),state=loadedReader.state,persistence=!loadedReader.error;
+if(loadedReader.error){
+ $('storeWarning').textContent='　元の保存記録を保護中：'+loadedReader.error.message+'。新しい記録は一時的です。';
+ $('recoverRaw').classList.toggle('hidden',reader.rawRecovery()===null);
 }
-let state=initial(), persistence=true;
-try{const raw=localStorage.getItem(key);if(raw)state=sanitize(JSON.parse(raw))}catch(e){$('storeWarning').textContent='　保存データを読み込めませんでした。新しい一時記録で開始します。';}
-function persist(){try{localStorage.setItem(key,JSON.stringify(state));persistence=true;}catch(e){persistence=false;$('storeWarning').textContent='　ブラウザ保存が利用できません。JSON出力で記録を保存できます。';}}
+function persist(){
+ try{reader.write(state);persistence=true;$('storeWarning').textContent='';return true;}
+ catch(e){persistence=false;$('storeWarning').textContent='　ブラウザに保存できません：'+e.message+'。現在の記録をJSONで出力してください。';return false;}
+}
 function hasRecord(r){return Boolean(r.alpha||r.beta.trim()||r.gamma.trim()||r.beta_checks?.length||r.gamma_checks?.length)}
 const record=s=>state.resources[s.id]||{alpha:false,beta:'',gamma:'',beta_checks:[],gamma_checks:[]};
 const checked=(r,f)=>Array.isArray(r[f+'_checks'])&&r[f+'_checks'].length>0;
@@ -272,7 +254,7 @@ function openArticle(id){
  if(a.science_note)q.value+='\n編集注記：'+a.science_note.summary+'\n標準的な定義・明示的な比喩・独自定義・物理対応仮説を区別し、必要な導出・観測条件を検討してください。';
  prompt.append(q);detail.append(prompt);
  let feedback=el('details','info-box');feedback.append(el('summary','','編集への物言い'),el('p','quiet','分類・重要度・シリーズ・説明・必要な追加データなど、気になった点だけ残せます。'));
- let ta=el('textarea');ta.value=state.feedback[id]||'';ta.maxLength=Math.max(migratedArticleIds.has(id)?8200:FEEDBACK_LIMIT,ta.value.length);ta.placeholder='例：創作でもある。シリーズの順番が違う。';let msg=el('p','quiet');feedback.append(ta,button('編集メモを記録',()=>{let v=ta.value.trim();if(v)state.feedback[id]=v;else delete state.feedback[id];persist();msg.textContent='記録しました（外部送信なし）';}),msg);detail.append(feedback);
+ let ta=el('textarea');ta.value=state.feedback[id]||'';ta.maxLength=Math.max(migratedArticleIds.has(id)?8200:FEEDBACK_LIMIT,ta.value.length);ta.placeholder='例：創作でもある。シリーズの順番が違う。';let msg=el('p','quiet');feedback.append(ta,button('編集メモを記録',()=>{let v=ta.value.trim();if(v)state.feedback[id]=v;else delete state.feedback[id];msg.textContent=persist()?'記録しました（外部送信なし）':'一時記録です。JSONで出力してください。';}),msg);detail.append(feedback);
  openDialog();
 }
 function updateResource(s,field,val){
@@ -402,7 +384,7 @@ function seedCard(s){
  c.append(button('問いを開く',()=>openSeed(s.id),'secondary'));return c
 }
 function renderNotebook(){
- renderGauges();const eligible=seeds.filter(safeStorySeed);clear($('seedCards'));for(const s of eligible)$('seedCards').append(seedCard(s));$('seedCount').textContent=eligible.length+'個の問い'+(eligible.length<seeds.length?'（作品の先の内容を含む種は非表示）':'');
+ renderSaveCards();renderGauges();const eligible=seeds.filter(safeStorySeed);clear($('seedCards'));for(const s of eligible)$('seedCards').append(seedCard(s));$('seedCount').textContent=eligible.length+'個の問い'+(eligible.length<seeds.length?'（作品の先の内容を含む種は非表示）':'');
  let saved=clear($('savedList')), n=0;
  for(const s of seeds){const r=record(s);if(!hasRecord(r))continue;n++;const row=el('div','record-row');row.append(el('strong','',safeStorySeed(s)?s.title:'連載の記録（先の内容を含む）'));if(!safeStorySeed(s)){row.append(el('p','quiet','展示室で内容を了承すると確認できます。'));saved.append(row);continue}let m=el('div','meta');if(r.alpha)m.append(tag('α 確認','edited'));for(const [field,letter] of [['beta','β'],['gamma','γ']]){if(checked(r,field))m.append(tag(letter+' 選択確認 '+r[field+'_checks'].length+'経路','edited'));if(r[field].trim())m.append(tag(letter+' メモ（採点外）'))}row.append(m);for(const [f,letter] of [['beta','β'],['gamma','γ']]){const done=(s[f+'_paths']||[]).filter(p=>(r[f+'_checks']||[]).includes(p.id));if(done.length)row.append(el('p','quiet',letter+' 確認した経路：'+done.map(p=>p.label).join('・')));if(r[f])row.append(el('p','answer-box',letter+' メモ：'+r[f]))}row.append(button('見直す',()=>openSeed(s.id),'small-btn'),button('この種の記録を削除',()=>{if(confirm('この種の記録を削除しますか？')){delete state.resources[s.id];persist();renderNotebook()}},'small-btn'));saved.append(row)}
  if(!n)saved.append(el('p','quiet','まだ記録はありません。気になる問いを一つ開いてみましょう。'));
@@ -427,7 +409,7 @@ function renderWorkspace(mode){
   const s1=el('select'),s2=el('select');for(const s of choices){s1.append(new Option(s.title,s.id));s2.append(new Option(s.title,s.id))}if(choices.length>1)s2.selectedIndex=1;let row=el('div','action-row');row.append(append(el('label'),document.createTextNode('種 1：'),s1),append(el('label'),document.createTextNode('種 2：'),s2));box.append(row);
   let desc=el('p','quiet'),ta=el('textarea');ta.maxLength=4000;ta.placeholder='この二つを組み合わせると、どんな問いや方法が生まれるだろう。';let msg=el('p','quiet');
   function refresh(){desc.textContent=bySeed.get(s1.value).seed+' ／ '+bySeed.get(s2.value).seed}
-  s1.onchange=refresh;s2.onchange=refresh;refresh();box.append(desc,ta,button('着想を記録',()=>{let text=ta.value.trim();if(s1.value===s2.value||!text){msg.textContent='異なる二つの種と着想を入力してください。';return}if(state.ideas.length>=100){msg.textContent='記録上限に達しました。不要な記録を削除してください。';return}if(state.ideas.some(x=>x.text===text&&[...x.seeds].sort().join() === [s1.value,s2.value].sort().join())){msg.textContent='同じ着想がすでにあります。';return}state.ideas.push({seeds:[s1.value,s2.value],text});persist();renderNotebook();msg.textContent='着想を記録しました。';ta.value=''}),msg);
+  s1.onchange=refresh;s2.onchange=refresh;refresh();box.append(desc,ta,button('着想を記録',()=>{let text=ta.value.trim();if(s1.value===s2.value||!text){msg.textContent='異なる二つの種と着想を入力してください。';return}if(state.ideas.length>=100){msg.textContent='記録上限に達しました。不要な記録を削除してください。';return}if(state.ideas.some(x=>x.text===text&&[...x.seeds].sort().join() === [s1.value,s2.value].sort().join())){msg.textContent='同じ着想がすでにあります。';return}state.ideas.push({seeds:[s1.value,s2.value],text});const saved=persist();renderNotebook();msg.textContent=saved?'着想を記録しました。':'一時記録です。JSONで出力してください。';ta.value=''}),msg);
  }else{
   let s=el('select');for(const v of choices)s.append(new Option(v.title,v.id));let lbl=el('label');lbl.append(document.createTextNode('視点を選ぶ：'),s);box.append(lbl);let body=el('div');box.append(body);function refresh(){clear(body);let v=bySeed.get(s.value);body.append(el('p','',v.seed));if(mode==='lab')body.append(el('p','',v.beta),button('展開先を選んで考える',()=>openSeed(v.id,'beta')));else{body.append(el('p','',v.gamma),button('接続先を選んで考える',()=>openSeed(v.id,'gamma')));addRelated(body,v.related,'この視点から向かう記事（編集提案）')}}s.onchange=refresh;refresh()
  }box.append(button('閉じる',()=>{workspaceMode='';box.classList.add('hidden')},'subtle'));box.scrollIntoView({block:'nearest'})
@@ -454,7 +436,50 @@ function renderSettings(){
  for(const [label,n] of data){let row=el('tr');row.append(el('td','',label),el('td','',n+' / '+entries.length));grid.append(row)}diag.append(el('h3','','次の精読で補う項目'),grid,el('p','quiet','読書体験の確認用に、推薦理由・獲得候補・課題・異分野接続・表現上の工夫を試験的に付与しています。全件への適用はまだ行っていません。'),el('h3','','読者用カードの展開・接続'),el('p','',seeds.length+'種 / β経路 '+seeds.reduce((n,s)=>n+(s.beta_paths||[]).length,0)+'件 / γ経路 '+seeds.reduce((n,s)=>n+(s.gamma_paths||[]).length,0)+'件'),el('p','quiet','次の精読では、保持するα、βの追加前提・使い方・失敗条件、γの別経路のα′・対応・不一致、確認問題の根拠を拾う。経路は編集提案であり、分野間の同一性を確認したものではない。'));
  let f=clear($('feedbackList'));for(const [id,text] of Object.entries(state.feedback)){let row=el('div','record-row');row.append(el('strong','',titleById(id)),el('p','answer-box',text),button('詳細・修正',()=>openArticle(id),'small-btn'));f.append(row)}if(!Object.keys(state.feedback).length)f.append(el('p','quiet','編集メモはまだありません。'))
 }
-function download(name,data){let blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}
+function downloadRaw(name,text){let blob=new Blob([text],{type:'application/json'}),url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}
+function download(name,data){downloadRaw(name,JSON.stringify(data,null,2))}
+function currentExport(){download(readerStorage.filename(),state)}
+function cardMessage(text){$('saveCardMsg').textContent=text}
+function snapshotSummary(v){
+ let r=Object.values(v.resources||{}).filter(hasRecord).length;
+ return '知恵の種 '+r+'件 ／ 読了 '+(v.read||[]).length+'件 ／ 着想 '+(v.ideas||[]).length+'件 ／ 編集メモ '+Object.keys(v.feedback||{}).length+'件';
+}
+function refreshAfterReplace(next){
+ state=next;persistence=true;$('storeWarning').textContent='';
+ layer=0;workspaceMode='';$('workspace').classList.add('hidden');$('storyEnable').checked=false;$('spoilers').checked=false;$('tryAll').checked=false;
+ mood=moodData.find(x=>x.id===state.mood)||moodData[6];
+ renderPalette();renderRecommendations();updateHeader();
+ if(currentView==='notebook')renderNotebook();if(currentView==='settings')renderSettings();
+}
+function replaceReader(next,reason){
+ const committed=reader.replace(next,state,reason);
+ // From here the write succeeded; a later display failure is not a failed import.
+ try{refreshAfterReplace(committed)}catch(e){state=committed;$('storeWarning').textContent='　記録は保存済みですが、画面を更新できません。ページを再読み込みしてください。';console.error(e)}
+}
+function renderSaveCards(){
+ const box=clear($('saveCards'));
+ let cards;
+ try{cards=reader.listCards()}catch(e){box.append(el('p','status-warn','セーブカードを取得できません。JSON出力は引き続き利用できます。'));return}
+ if(!cards.length){box.append(el('p','quiet','まだセーブカードはありません。今の知恵帳を一枚残してみましょう。'));return}
+ for(const c of cards){
+  const row=el('article','card'),when=c.created_at?new Date(c.created_at).toLocaleString('ja-JP'):'日時不明';
+  row.append(el('h3','',when),el('p','quiet',c.reason));
+  if(c.error)row.append(el('p','status-warn','復元保留：'+c.error+'。JSONは持ち出せます。'));
+  else row.append(el('p','',snapshotSummary(reader.decode(c.payload))));
+  const actions=el('div','action-row');
+  actions.append(button('JSON出力',()=>c.raw!==undefined?downloadRaw(readerStorage.filename(c.id),c.raw):download(readerStorage.filename(c.id),c.payload),'small-btn'));
+  if(!c.error)actions.append(button('この時点へ戻る',()=>{
+   if(!confirm('現在の記録をこのセーブカードの内容に置き換えますか？ 変更がある場合は現在の記録を別のカードに残します。'))return;
+   try{replaceReader(c.payload,'復元前の退避');cardMessage('復元しました。現在の記録は置き換え済みです。')}
+   catch(e){cardMessage('復元できません：'+e.message+'。現在の記録は変更していません。')}
+  },'small-btn'));
+  actions.append(button('カードを削除',()=>{
+   if(!confirm('このセーブカードだけを削除しますか？ 現在の知恵帳は変更されません。必要なら先にJSONを出力してください。'))return;
+   try{reader.removeCard(c.id);renderSaveCards();cardMessage('セーブカードを削除しました。')}catch(e){cardMessage('削除できません：'+e.message)}
+  },'small-btn'));
+  row.append(actions);box.append(row);
+ }
+}
 for(const a of document.querySelectorAll('[data-view]'))a.addEventListener('click',e=>{e.preventDefault();show(a.dataset.view)});
 $('heroSearch').addEventListener('submit',e=>{e.preventDefault();routeCatalog({query:$('heroQuery').value})});
 $('refreshRec').onclick=()=>{recOffset+=3;renderRecommendations()};
@@ -467,10 +492,26 @@ $('storyEnable').onchange=()=>{renderStory();if(!$('storyEnable').checked)$('spo
 $('spoilers').onchange=()=>{layer=0;renderStory()};$('layerSelect').onchange=()=>{layer=Number($('layerSelect').value);renderLayer()};
 $('activeOriginal').onclick=()=>{let box=$('activeLink');if(box.classList.contains('hidden')){box.classList.remove('hidden');box.append(link('原拠点記事を開く ↗',byId.get(story.base_id).url),el('p','quiet','保存稿ではLayer 09の状態です。'))}else{box.classList.add('hidden');clear(box)}};
 $('tryAll').onchange=renderUnlocks;$('closeDetail').onclick=()=>{dlg.close();if(currentView==='settings')renderSettings()};
-$('exportState').onclick=$('exportAll').onclick=()=>download('ni-ai-reader-record.json',state);
+$('exportState').onclick=$('exportAll').onclick=currentExport;
+$('saveCard').onclick=()=>{try{reader.makeCard(state);renderSaveCards();cardMessage('新しいセーブカードを残しました。端末外への保管にはJSON出力を使ってください。')}catch(e){cardMessage('セーブカードを保存できません：'+e.message+'。JSONで出力してください。')}};
+$('recoverRaw').onclick=()=>{const raw=reader.rawRecovery();if(raw!==null)downloadRaw(readerStorage.filename().replace('ni-ai-reader-','ni-ai-reader-recovery-'),raw)};
 $('exportFeedback').onclick=()=>download('ni-ai-editorial-feedback.json',{schema:'ni-ai-editorial-feedback-0.1',items:Object.entries(state.feedback).map(([id,memo])=>({id,memo}))});
-$('importState').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>2_000_000)throw Error('ファイルが大きすぎます');let next=sanitize(JSON.parse(await file.text()));if(confirm('このブラウザの記録を読み込んだ内容で置き換えますか？')){state=next;mood=moodData.find(x=>x.id===state.mood)||moodData[6];persist();renderPalette();renderRecommendations();updateHeader();renderSettings();$('stateMsg').textContent='読み込みました。'}}catch(err){$('stateMsg').textContent='読み込みできません：'+err.message}finally{e.target.value=''}};
-$('resetState').onclick=()=>{if(!confirm('知恵帳・回答・読了・編集メモを初期化しますか？ 必要なら先に出力してください。'))return;state=initial();layer=0;workspaceMode='';$('workspace').classList.add('hidden');$('storyEnable').checked=false;$('spoilers').checked=false;$('tryAll').checked=false;mood=moodData[6];persist();renderPalette();renderRecommendations();updateHeader();renderSettings();$('stateMsg').textContent='初期化しました。'};
+$('importState').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;
+ try{
+  if(file.size>64*1024*1024)throw Error('ファイルが大きすぎます（64 MiBまで）');
+  const next=reader.decode(JSON.parse(await file.text()));
+  if(confirm('このブラウザの記録を読み込んだ内容で置き換えますか？ 変更がある場合は現在の記録をセーブカードに残します。')){
+   replaceReader(next,'JSON読み込み前の退避');$('stateMsg').textContent='読み込みました。';
+  }
+ }catch(err){$('stateMsg').textContent='読み込みできません：'+err.message+'。現在の記録は変更していません。'}
+ finally{e.target.value=''}
+};
+$('resetState').onclick=()=>{
+ if(!confirm('現在の知恵帳を初期化しますか？ 変更がある場合は現在の記録をセーブカードに残します。セーブカードは削除しません。'))return;
+ try{replaceReader(initial(),'初期化前の退避');$('stateMsg').textContent='現在の知恵帳を初期化しました。'}
+ catch(e){$('stateMsg').textContent='初期化できません：'+e.message+'。現在の記録は変更していません。'}
+};
 $('soLink').href=learning.so_url;
 populateFilters();renderPalette();renderRecommendations();renderThemes();renderExhibits();updateHeader();show('home',{scroll:false});
 randomArticle();

@@ -21,6 +21,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Validate and build the public allowlist
         run: python3 scripts/validate_public.py --build
       - uses: actions/configure-pages@v5

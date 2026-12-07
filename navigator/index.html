@@ -78,10 +78,10 @@
 <section id="view-notebook" class="view hidden">
  <div class="section-head"><div><span class="eyebrow">My field notes</span><h1>自分の知恵帳</h1><p>読んだ本数ではなく、持ち帰った視点と使い方を記録します。</p></div></div>
  <div class="panel" aria-labelledby="reader-storage-title">
-  <h2 id="reader-storage-title">知恵帳の保存とバックアップ</h2>
+  <h2 id="reader-storage-title">知恵帳のセーブカード</h2>
   <p>記録は、このサイトを開いているブラウザの保存領域に保持されます。クラウド同期やアカウントへの保存はありません。ブラウザデータの削除、端末・ブラウザの変更などで記録を失うことがあります。</p>
-  <p class="quiet">大切な記録はJSONファイルとして手元に保存してください。復元は「編集・設定」から行えます。</p>
-  <div class="action-row"><button class="secondary" id="exportState">バックアップを保存（JSON）</button><button class="subtle" data-view="settings">保存・復元の設定</button></div>
+  <p class="quiet">今の知恵帳を日付付きのセーブカードとして残し、後で選んで復元できます。カードは自動削除・上書きしません。カードも同じブラウザ内にあるため、長期保管には日付付きJSONを手元に出力してください。</p>
+  <div class="action-row"><button id="saveCard">セーブカードを作る</button><button class="secondary" id="exportState">現在の記録をJSON出力</button><button class="subtle" data-view="settings">JSON読み込み・設定</button></div><p id="saveCardMsg" role="status"></p><div id="saveCards" class="card-grid"></div>
  </div>
  <div class="panel gauge-panel"><div id="gauges"></div><p class="quiet">各ゲージは選択問題で確認した種の件数（各軸・各種につき1件）。読者の知性全体や能力の格付けではありません。βはαからの展開、γは別のα′との接続。メモは採点外です。外部AI用の質問文はコピーできますが、自由記述のAI評価は行いません。</p></div>
  <div class="section-head"><h2>小さな発見から</h2><span id="seedCount" class="quiet"></span></div><div id="seedCards" class="card-grid"></div>
@@ -95,8 +95,8 @@
   <p><strong>保存されるもの：</strong>知恵カードの確認済み回答、保存したメモ・着想、展示室の読了記録、編集メモ、選んだ気分の色。</p>
   <p>記録は同じブラウザ・プロファイル・サイトの保存領域（localStorage）に保持されます。この機能からの外部への自動送信やクラウド同期はありません。端末やブラウザを変えた場合、ブラウザのサイトデータを削除した場合、プライベートブラウズを終了した場合などには、記録を引き継げないことがあります。</p>
   <p><strong>バックアップ：</strong>「記録を出力（JSON）」で現在の保存済み記録をファイルにし、大切に保管してください。別の環境に移る前や、サイトデータを消す前にも保存をおすすめします。入力中で未保存のメモや外部AIとの対話は含まれません。</p>
-  <p><strong>復元：</strong>「記録を読み込む」で保存したJSONを選びます。読み込みは現在の記録への追加ではなく置き換えです。先に現在の記録も出力してください。読み込めるのは対応する形式の2,000,000バイト以下のファイルで、現在の収蔵資料・カードに対応する記録が復元されます。</p>
-  <div class="action-row"><button id="exportAll" class="secondary">記録を出力（JSON）</button><label class="file-label">記録を読み込む<input type="file" id="importState" accept=".json,application/json"></label><button class="danger" id="resetState">記録を初期化</button></div><p id="stateMsg" role="status"></p>
+  <p><strong>復元：</strong>「記録を読み込む」で保存したJSONを選びます。読み込みは現在の記録への追加ではなく置き換えです。変更前の記録は別のセーブカードに退避します。退避できない場合は置き換えを中止します。読み込めるのは対応する形式の64 MiB以下のファイルです（実際の保存可能容量はブラウザに依存します）。未対応のID・形式は黙って削除せず、読み込みを中止します。</p>
+  <div class="action-row"><button id="exportAll" class="secondary">記録を出力（JSON）</button><label class="file-label">記録を読み込む<input type="file" id="importState" accept=".json,application/json"></label><button class="danger" id="resetState">記録を初期化</button></div><p id="stateMsg" role="status"></p><button class="secondary hidden" id="recoverRaw">読み込めなかった元の記録を出力</button><p class="quiet">起動時に記録を読み込めない場合は元の保存領域を保護します。元の記録を出力し、原因を確認するまで初期化・置き換えは行わないでください。セーブカードの確認・復元は知恵帳から行えます。</p>
   <p class="quiet">JSONには自分のメモなどが含まれます。第三者へ渡す場合は内容を確認してください。</p>
  </div>
  <div class="panel" id="diagnostics"></div>
@@ -106,5 +106,5 @@
 </main>
 <footer class="wrap footer"><strong>自然・人工知能研究所</strong><span>v0.1.0-preview · 精読第5回・継続増補中</span></footer>
 <dialog id="detailDialog" aria-labelledby="detailTitle"><div class="dialog-top"><div class="dialog-nav"><button id="backDetail" class="subtle hidden" aria-label="前の詳細へ戻る">← 戻る</button><span>資料・知恵カード</span></div><button id="closeDetail" class="subtle" aria-label="詳細を閉じる">閉じる ×</button></div><div id="detailContent"></div></dialog>
-<script src="data/catalog.js"></script><script src="data/manual_catalog.js"></script><script src="data/editorial.js"></script><script src="data/learning.js"></script><script src="assets/app.js"></script>
+<script src="data/catalog.js"></script><script src="data/manual_catalog.js"></script><script src="data/editorial.js"></script><script src="data/learning.js"></script><script src="assets/reader_storage.js"></script><script src="assets/app.js"></script>
 </body></html>

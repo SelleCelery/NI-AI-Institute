@@ -14,13 +14,13 @@ from urllib.parse import urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 SITE = (
     "navigator/index.html", "navigator/assets/app.js", "navigator/assets/style.css",
-    "navigator/assets/ogp.png",
+    "navigator/assets/ogp.png", "navigator/assets/reader_storage.js",
     "navigator/data/catalog.js", "navigator/data/editorial.js",
     "navigator/data/learning.js", "navigator/data/manual_catalog.js",
 )
 TRACKED = set(SITE) | {
     ".gitattributes", ".gitignore", "README.md", "scripts/validate_public.py",
-    ".github/workflows/pages.yml",
+    ".github/workflows/pages.yml", "scripts/reader_contract.json", "scripts/test_reader_storage.js",
 }
 OGP_PATH = "navigator/assets/ogp.png"
 PAGE_URL = "https://sellecelery.github.io/NI-AI-Institute/navigator/"
@@ -162,6 +162,47 @@ def validate_share_metadata(html):
     require(v["og:image:alt"] == v["twitter:image:alt"], "Share image descriptions differ")
 
 
+def validate_reader_contract(c, l):
+    """Append-only published IDs. A removal needs an explicit reviewed migration, not silent pruning."""
+    path = "scripts/reader_contract.json"
+    contract = json.loads((ROOT/path).read_text(encoding="utf-8"), object_pairs_hook=strict_pairs)
+    require(contract.get("version") == 1, "Unsupported reader contract")
+    require(contract["storage_key"] == "ni-ai-navigator-preview-v03-reader", "Reader storage key changed")
+    require(contract["card_prefix"] == contract["storage_key"] + ":save-card:", "Save-card prefix changed")
+    require(contract["schemas"] == ["ni-reader-state-0.1", "ni-reader-state-0.2"], "Reader schemas changed without migration review")
+    aliases = c.get("id_aliases", {})
+    ids = {a["id"] for a in c["articles"]}
+    protected = unique(contract["article_ids"], "Reader contract article IDs")
+    require(ids <= protected, "Reader contract must append newly published base article IDs")
+    require(protected <= ids | set(aliases), "Published article ID disappeared without an explicit alias")
+    require(aliases == contract["article_aliases"], "Reader contract article aliases do not match catalog")
+    current = {s["id"]: {f: sorted(p["id"] for p in s[f]) for f in ("beta_paths", "gamma_paths")}
+               for s in l["seeds"]}
+    require(current == contract["seed_paths"], "Reader contract: card/path IDs changed; append new IDs, never silently remove old IDs")
+    episodes = {str(e["number"]): e["id"] for e in l["story"]["episodes"]}
+    require(episodes == contract["story_episodes"], "Reader contract: story reading-number mapping changed")
+    # With the full reachable history (Pages checkout uses fetch-depth: 0), compare
+    # every earlier committed version. This also checks a staged or unstaged update.
+    history = subprocess.check_output(["git", "log", "--full-history", "--format=%H", "HEAD", "--", path], cwd=ROOT).decode().splitlines()
+    for rev in history:
+        result = subprocess.run(["git", "show", f"{rev}:{path}"], cwd=ROOT, capture_output=True)
+        require(result.returncode == 0, "Reader contract was removed from history")
+        old = json.loads(result.stdout)
+        for key in ("version", "storage_key", "card_prefix", "schemas"):
+            require(old[key] == contract[key], f"Reader contract history: {key} changed")
+        require(set(old["article_ids"]) <= protected, "Reader contract history: article ID removed")
+        for source, target in old["article_aliases"].items():
+            require(contract["article_aliases"].get(source) == target, "Reader contract history: alias removed or reassigned")
+        for seed, fields in old["seed_paths"].items():
+            require(seed in current, f"Reader contract history: card {seed} removed")
+            for f, values in fields.items():
+                require(set(values) <= set(current[seed][f]), f"Reader contract history: {seed}/{f} path removed")
+        for n, article in old["story_episodes"].items():
+            require(episodes.get(n) == article, f"Reader contract history: story episode {n} reassigned")
+    subprocess.run(["node", str(ROOT/"scripts/test_reader_storage.js")], cwd=ROOT, check=True)
+    print("PASS: reader contract (published IDs, paths, storage format and available Git history).")
+
+
 def run():
     # Git paths, not a recursive copy of the working directory.
     paths = subprocess.check_output(["git","ls-files","-z"],cwd=ROOT).decode("utf-8").split("\0")
@@ -254,14 +295,15 @@ def run():
     for ep in list_of(story["episodes"],"episodes"):
         only(ep,{"id","number","title","branch","concept","before","after","note"},"episode",("id","number"))
         refs([ep["id"]],ids,"episode")
+    validate_reader_contract(c, l)
     html=(ROOT/"navigator/index.html").read_text(encoding="utf-8")
     validate_share_metadata(html)
-    expected={"data/catalog.js","data/manual_catalog.js","data/editorial.js","data/learning.js","assets/app.js"}
-    require(set(re.findall(r'<script\s+src="([^"]+)"',html))==expected,"Unexpected HTML script reference")
+    expected=["data/catalog.js","data/manual_catalog.js","data/editorial.js","data/learning.js","assets/reader_storage.js","assets/app.js"]
+    require(re.findall(r'<script\s+src="([^"]+)"',html)==expected,"Unexpected HTML script reference or order")
     require('<link rel="stylesheet" href="assets/style.css">' in html,"Stylesheet reference missing")
     require("公開プレビュー" in html and "公開Repositoryには置かないでください" not in html,"Public label mismatch")
     print(f"PASS: {len(ids)} base articles, {len(manual_ids-ids)} new manual entries, {len(e)} editorial records, {len(seeds)} cards, {event_count} dialogue items.")
-    print("Structural checks only; no URL reachability, rights, semantic or history audit.")
+    print("Structural and reader compatibility checks only; no URL reachability, rights, semantic or general publication-history audit.")
 
 def build():
     dest=ROOT/"_build/pages"
