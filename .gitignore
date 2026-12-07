@@ -1,0 +1,84 @@
+# Ignore everything by default
+*
+
+# Allow directories to be traversed
+!*/
+
+# root files
+!.gitattributes
+!.gitignore
+!.zenodo.json
+!README.md
+!LICENSE.md
+!CITATION.cff
+!CITATION.md
+!RELEASE_NOTES.md
+
+# GitHub
+!.github/
+!.github/workflows/
+!.github/workflows/*.yml
+!.github/workflows/*.yaml
+
+# Public document trees
+
+# Navigator
+!navigator/
+!navigator/**
+
+# Navigator: local editorial work files
+/navigator/blog_navigator_sources.json
+/navigator/note_navigator_reviews.json
+/navigator/note_navigator_trial.html
+/navigator/note_navigator_trial_data.json
+
+# Repository scripts
+!scripts/
+!scripts/**
+scripts/**/*.md
+scripts/*.md
+
+# Repository tooling / metadata
+!tools/
+!tools/**
+
+# generated / temporary review documents
+tools/*REPORT*.md
+tools/*FULL_REVIEW*.md
+tools/*_NOTES.md
+
+# Optional mirrored documentation
+
+# Draft / pre-release
+000*
+
+# Generated reports
+*report*.md
+*report*.json
+
+# Local-only assessment outputs
+tools/assessment/tmp/
+
+# Build outputs
+_build/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# OS / editor / temporary files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.vs/
+*.log
+*.tmp
+*.bak
+*.orig
+*~
+~$*.*
+.~lock.*#

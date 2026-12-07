@@ -1,1 +1,1 @@
-﻿# NI-AI-Institute
+# NI-AI-Institute

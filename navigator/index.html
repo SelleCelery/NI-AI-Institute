@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>自然・人工知能研究所｜知恵の小径</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="mast">
+ <div class="wrap mast-inner"><a href="#home" class="brand" data-view="home"><span class="brand-mark" aria-hidden="true">✳</span><span><strong>自然・人工知能研究所</strong><small>NI / AI Institute · 知恵の小径</small></span></a><span class="preview-label">公開プレビュー</span></div>
+ <nav class="wrap nav" aria-label="主な入口"><button data-view="home" aria-current="page">入口</button><button data-view="catalog">全収蔵資料</button><button data-view="exhibits">展示室</button><button data-view="notebook">知恵帳 <span id="navCount">0</span></button><a id="soLink" href="https://sellecelery.github.io/Scientific-Ontology/navigator/" target="_blank" rel="noopener noreferrer">SOナビ ↗</a><button data-view="settings">編集・設定</button></nav>
+</header>
+<div class="notice"><div class="wrap">公開プレビュー：索引・知恵カードは継続増補中です。未評価の記事、研究仮説、創作を含みます。すべてのリンクの現時点での到達性を保証するものではありません。<span id="storeWarning" role="status"></span></div></div>
+<main class="wrap" id="main">
+<section id="view-home" class="view">
+ <div class="hero">
+  <div class="hero-copy"><span class="eyebrow">A small library for curious minds</span><h1>今日は、<br>どんな世界をのぞこう。</h1><p>物語、科学、哲学、AI。気になる色から、まだ知らない問いへ。</p><form id="heroSearch" class="hero-search"><label for="heroQuery" class="sr-only">記事を検索</label><input id="heroQuery" type="search" placeholder="言葉、物語、知りたいこと…"><button type="submit" class="primary">探す</button></form></div>
+  <svg class="hero-art" aria-hidden="true" viewBox="0 0 310 200"><defs><pattern id="dots" width="13" height="13" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#516860" opacity=".11"/></pattern></defs><rect x="15" y="12" width="280" height="176" rx="36" fill="#fffdf7" opacity=".8"/><rect x="15" y="12" width="280" height="176" rx="36" fill="url(#dots)"/><path d="M35 145 Q82 107 143 155 T272 145" fill="none" stroke="#aabdb2" stroke-width="2" stroke-dasharray="4 5"/><path d="M72 50Q118 40 155 70Q192 40 238 50V141Q190 131 155 160Q118 131 72 141Z" fill="#fcf8e9" stroke="#395b63" stroke-width="2.3"/><path d="M155 70V160M87 76Q121 69 142 86M87 91Q121 84 142 101M87 106Q121 99 142 116M168 86Q189 69 223 76M168 101Q189 84 223 91M168 116Q189 99 223 106" fill="none" stroke="#9caeb5" stroke-width="2" stroke-linecap="round"/><path d="M191 43Q197 21 211 25Q213 39 191 43ZM191 43Q169 37 170 21Q188 21 191 43ZM191 43V61" fill="#b3d6b6" stroke="#51765d" stroke-width="1.7"/><circle cx="52" cy="55" r="9" fill="#f0caad"/><path d="M263 75v18M254 84h18M48 114v12M42 120h12" stroke="#b48d4e" stroke-width="2.4" stroke-linecap="round"/><circle cx="263" cy="133" r="4" fill="#a59dc6"/></svg>
+ </div>
+ <div class="section-head"><div><span class="eyebrow">Color paths</span><h2>色から選ぶ小径</h2></div><span class="quiet">選択はいつでも変えられます</span></div>
+ <div id="palette" class="palette" aria-label="色と読書の気分"></div>
+ <div class="section-head"><div><span class="eyebrow">Today's shelf</span><h2 id="recTitle">今日のおすすめ</h2></div><button class="subtle" id="refreshRec">別のおすすめ</button></div>
+ <p class="quiet" id="recHint"></p><div id="recommendations" class="card-grid"></div>
+ <div class="quick-grid">
+  <button class="quick" data-view="exhibits"><span class="quick-icon" aria-hidden="true">◇</span><strong>展示室</strong><small>連載・思考形成史・特別企画</small></button>
+  <button class="quick" id="randomBtn"><span class="quick-icon" aria-hidden="true">✦</span><strong>偶然の一篇</strong><small>短い文章から思いがけない出会い</small></button>
+  <button class="quick" data-view="notebook"><span class="quick-icon" aria-hidden="true">❋</span><strong>自分の知恵帳</strong><small>得た視点を持ち帰る</small></button>
+ </div>
+ <div id="randomResult" class="hidden" aria-live="polite"></div>
+ <div class="section-head"><div><span class="eyebrow">Browse</span><h2>テーマから探す</h2></div><button class="subtle" data-view="catalog">すべての資料を見る</button></div><div id="themes" class="theme-grid"></div>
+</section>
+<section id="view-catalog" class="view hidden">
+ <div class="section-head"><div><span class="eyebrow">Collection</span><h1>全収蔵資料</h1><p>索引の候補分類も含めて検索できます。未評価は未評価として表示します。</p></div></div>
+ <div class="filters panel">
+  <label class="wide">検索<input type="search" id="query" placeholder="表題・紹介文・対話の問い・用語"></label>
+  <label>媒体<select id="source"></select></label><label>年代<select id="year"></select></label>
+  <label>主題<select id="theme"></select></label><label>シリーズ<select id="seriesFilter"></select></label>
+  <label>範囲<select id="scope"><option value="">全資料</option><option value="edited">本文評価済み</option><option value="short">短文候補</option><option value="guide">過去の案内記事・リンク先</option><option value="research">研究案内・構想</option><option value="dialogue">対話の問い履歴あり</option><option value="science">科学用語の境界注記あり</option></select></label>
+  <label>並び順<select id="sort"><option value="new">新しい順</option><option value="old">古い順</option><option value="importance">重要度順</option><option value="readability">読みやすさ順</option><option value="guide">案内記事からの参照順</option><option value="series">シリーズの順序</option></select></label>
+  <details class="wide advanced"><summary>詳しい条件</summary><div class="advanced-grid"><label>重要度<select id="importance"></select></label><label>可読性<select id="readability"></select></label><label>座標（候補を含む）<select id="axis"></select></label><label>表現形式<select id="form"></select></label></div></details>
+  <button class="secondary" id="resetFilters">条件をクリア</button>
+ </div>
+ <div class="results-bar"><strong id="count" aria-live="polite"></strong><span class="quiet">クリックしただけでは知恵帳の数は増えません</span></div><div id="results" class="card-grid catalog-grid"></div><div class="pager"><button id="prev" class="secondary">前へ</button><span id="pageInfo"></span><button id="next" class="secondary">次へ</button></div>
+</section>
+<section id="view-exhibits" class="view hidden">
+ <div class="section-head"><div><span class="eyebrow">Exhibitions</span><h1>展示室</h1><p>一篇だけでなく、作品のまとまりや思考の変化を楽しむ。</p></div></div>
+ <div class="exhibit-feature panel"><div><span class="eyebrow">特設展示 · Web連載</span><h2>灰色の冒険者と王の数式</h2><p>概念の更新履歴を体験する文学。全10話の物語と、連載とともに変化した管理画面 ActiveNote。</p><p class="quiet">重い題材（暴力・喪失・搾取）を含む作品です。</p><button class="primary" data-view="story">拠点へ入る</button></div><div class="terminal-decor" aria-hidden="true"><span>ACTIVE NOTE</span><span>■ WORLD SYSTEM</span><span>branch: reader/local</span><span>▰▱▱▱▱▱▱▱▱▱</span><span>&gt; ready_</span></div></div>
+ <div class="section-head"><h2>シリーズの棚</h2><span class="quiet">候補と確認済みを区別</span></div><div id="seriesCards" class="card-grid"></div>
+ <div class="section-head"><h2>過去の案内記事</h2><span class="quiet">著者自身の案内・目次</span></div><div id="guides" class="card-grid"></div>
+ <details class="panel"><summary>リンクの多い記事</summary><div id="hubs" class="card-grid"></div></details>
+ <div class="section-head"><h2>思考形成史・最近の研究</h2></div><div class="quick-grid"><button id="early" class="quick"><strong>2019年からの思考形成史</strong><small>エキサイトの初期文章（公開確認：著者報告）</small></button><button id="recent" class="quick"><strong>最近の着想</strong><small>4媒体の新しい記事を探す</small></button><button id="shortRoute" class="quick"><strong>短い文章</strong><small>短文候補を集める</small></button></div>
+</section>
+<section id="view-story" class="view hidden">
+ <button class="subtle" data-view="exhibits">← 展示室へ</button><div class="section-head"><div><span class="eyebrow">ActiveNote / special exhibition</span><h1>灰色の冒険者と王の数式</h1><p>各話の公開と同期して拠点記事が更新されたWeb連載。ここでは本文から再構成した定義の変化を体験できます。</p></div></div>
+ <div class="panel story-intro"><strong>内容案内</strong><p>暴力、子どもの被害、復讐、搾取など重い題材があります。読むことも課題への参加も任意です。</p><label class="check"><input type="checkbox" id="storyEnable"> 内容を了承し、作品の展示を開く</label></div>
+ <div id="storyBody" class="hidden"><div class="story-layout"><div class="panel"><h2>全10話</h2><p id="storyProgress" class="quiet"></p><div id="chapters"></div><label class="check"><input type="checkbox" id="spoilers"> 先の話の定義変化も表示する</label></div><div class="terminal panel"><div class="terminal-top"><span>● ACTIVE NOTE</span><span>再構成版</span></div><h2 id="layerTitle">Layer 00</h2><div class="mono" id="branch"></div><div id="diffView"></div><label>表示する話数<select id="layerSelect"></select></label><p class="quiet">読了の自己記録に合わせて表示。連載当時の実画面の復元ではありません。</p><button id="activeOriginal" class="secondary">第9話段階の原拠点記事（ネタバレ）</button><div id="activeLink" class="hidden"></div><div id="storySeeds"></div></div></div></div>
+</section>
+<section id="view-notebook" class="view hidden">
+ <div class="section-head"><div><span class="eyebrow">My field notes</span><h1>自分の知恵帳</h1><p>読んだ本数ではなく、持ち帰った視点と使い方を記録します。</p></div></div>
+ <div class="panel gauge-panel"><div id="gauges"></div><p class="quiet">各ゲージは選択問題で確認した種の件数（各軸・各種につき1件）。読者の知性全体や能力の格付けではありません。βはαからの展開、γは別のα′との接続。メモは採点外です。外部AI用の質問文はコピーできますが、自由記述のAI評価は行いません。</p></div>
+ <div class="section-head"><h2>小さな発見から</h2><span id="seedCount" class="quiet"></span></div><div id="seedCards" class="card-grid"></div>
+ <div class="section-head"><h2>使える機能</h2><label class="check"><input type="checkbox" id="tryAll"> 解放条件なしで試す</label></div><div id="unlocks" class="quick-grid"></div><div id="workspace" class="panel hidden"></div>
+ <div class="section-head"><h2>保存した記録</h2><button class="subtle" id="exportState">記録を保存（JSON）</button></div><div id="savedList" class="panel"></div>
+</section>
+<section id="view-settings" class="view hidden">
+ <div class="section-head"><div><span class="eyebrow">Editorial desk</span><h1>編集・設定</h1><p>収蔵資料の編集状況と、ご自身の記録を確認する画面です。</p></div></div>
+ <div class="panel" id="diagnostics"></div>
+ <div class="panel"><h2>編集への物言い</h2><p class="quiet">記事の「詳細」から違和感を記録できます。ここでは記録を確認・出力できます。原資料・正本には書き込みません。</p><div id="feedbackList"></div><button class="secondary" id="exportFeedback">編集メモを出力（JSON）</button></div>
+ <div class="panel"><h2>この端末の記録</h2><p>知恵帳・回答・読了・編集メモはこのブラウザでのみ保存されます。外部への自動送信はありません。別ファイル・別端末・公開サイトへ移る際はJSONを保存して読み込んでください。ブラウザの記録は消えることがあるため、必要なものは手元にも保存してください。</p><div class="action-row"><button id="exportAll" class="secondary">記録を出力</button><label class="file-label">記録を読み込む<input type="file" id="importState" accept=".json,application/json"></label><button class="danger" id="resetState">記録を初期化</button></div><p id="stateMsg" role="status"></p></div>
+ <div class="panel"><h2>研究モード</h2><p>SOは公開ナビへの外部リンクのみ。非公開CTW、研究用原資料、AIのAPIキーは同梱していません。実時間のAI対話・評価は行いません。選択した経路の対話用プロンプトをコピーして、ご自身のAIで利用できます。</p></div>
+</section>
+</main>
+<footer class="wrap footer"><strong>自然・人工知能研究所</strong><span>v0.1.0-preview · 精読第5回・継続増補中</span></footer>
+<dialog id="detailDialog" aria-labelledby="detailTitle"><div class="dialog-top"><div class="dialog-nav"><button id="backDetail" class="subtle hidden" aria-label="前の詳細へ戻る">← 戻る</button><span>資料・知恵カード</span></div><button id="closeDetail" class="subtle" aria-label="詳細を閉じる">閉じる ×</button></div><div id="detailContent"></div></dialog>
+<script src="data/catalog.js"></script><script src="data/manual_catalog.js"></script><script src="data/editorial.js"></script><script src="data/learning.js"></script><script src="assets/app.js"></script>
+</body></html>
