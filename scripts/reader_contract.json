@@ -2483,6 +2483,7 @@
     },
     "reader:visible-cost": {
       "beta_paths": [
+        "beta:exit-cost:v1",
         "beta:free-service:v1"
       ],
       "gamma_paths": [
@@ -2663,6 +2664,22 @@
       ],
       "gamma_paths": [
         "gamma:recorded-progress:v1"
+      ]
+    },
+    "reader:utterance-to-collation": {
+      "beta_paths": [
+        "beta:feedback-channel:v1"
+      ],
+      "gamma_paths": [
+        "gamma:collect-collate:v1"
+      ]
+    },
+    "reader:truth-delivery-timing": {
+      "beta_paths": [
+        "beta:feedback-timing:v1"
+      ],
+      "gamma_paths": [
+        "gamma:premise-and-response:v1"
       ]
     }
   },
